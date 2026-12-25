@@ -1,0 +1,65 @@
+\documentclass[11pt]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{booktabs,longtable,listings}
+\lstset{basicstyle=\ttfamily\small,breaklines=true}
+\title{Clipforge: Manifest and Verification Report}
+\author{manifest\_version 1}
+\date{}
+\begin{document}
+\maketitle
+The manifest is the contract with downstream consumers. \texttt{clipforge export <production>} writes
+\texttt{manifest.json}, \texttt{manifest.csv} and \texttt{report.md} into \texttt{<library>/exports/<production>/}.
+
+\section{Determinism}
+The same library state gives the same bytes. There is no timestamp, keys are sorted, numbers are rounded to three
+decimals, paths are relative to the library root, and clips keep the inventory order. Exporting twice, on any machine
+that holds the same files, gives identical output.
+
+\section{manifest.json}
+\begin{lstlisting}
+{ "manifest_version": 1, "app": "clipforge",
+  "production": { id, name, language, locale, naming_pattern, validation_profile,
+                  engine, fallback_engine, template:{id,version}, credits },
+  "profile": { ... the validation profile in force ... },
+  "performers": [ {id, display_name, role, voice_type, accent, languages} ],
+  "clips": [ { "clip_id", "category", "prompt", "performer", "shared", "optional",
+      "alias_of", "expected_duration_ms":{min,max}, "credits", "phonetic_hint", "notes",
+      "status": "ready" | "no_chosen_take" | "missing" | "not_recorded_optional",
+      "take_count", "rejected_count",
+      "take": null | { "take_no", "take_id", "status", "engine_id", "session_id",
+          "bit_exact": true | false | null, "validation": "ok"|"warn"|"flag",
+          "findings": [ {rule, severity, message} ],
+          "files": [ { "device_id", "path", "format", "sample_rate", "bit_depth",
+              "channels", "duration_ms", "sha256_pcm", "peak_dbfs", "true_peak_dbfs",
+              "lufs_i", "noise_floor_dbfs", "lead_silence_ms", "trail_silence_ms",
+              "lost_bytes", "bad_packets", "bit_exact",
+              "alignment": null | {reference_device, method, offset_samples,
+                                   drift_ppm, residual_samples, confidence},
+              "derived": [ {kind, lossless, altered, path} ] } ] } } ],
+  "summary": { clips, ready, no_chosen_take, missing_required, takes },
+  "spec": { "kind", "sequences": [ {template, keys, clips[], uses_alternates} ] } }
+\end{lstlisting}
+Only a \emph{chosen}, non-rejected take is delivered. An alias clip carries its target's take.
+\texttt{bit\_exact} is \texttt{true} only when both loss counters were reported and are zero; it is \texttt{null} when an
+engine (or an imported file) never reported them, and \texttt{false} otherwise. Nothing in the manifest calls an unknown
+take bit-exact. A derived file with \texttt{altered: true} was resampled and is not the master's samples.
+
+\texttt{spec.sequences} lists every combination of a template spec with the clips that make it, in playback order.
+Where a whole-phrase alternate exists and every clip of that alternate is ready, it is used and
+\texttt{uses\_alternates} is true; otherwise the single words are used.
+
+\section{manifest.csv}
+One row per clip and device file (one row for a clip with no take). Columns: clip\_id, category, prompt, performer,
+alias\_of, status, take\_no, take\_status, engine\_id, validation, device\_id, path, format, sample\_rate, bit\_depth,
+channels, duration\_ms, sha256\_pcm, peak\_dbfs, true\_peak\_dbfs, lufs\_i, lost\_bytes, bad\_packets, bit\_exact, derived.
+
+\section{Verification report}
+\texttt{clipforge verify <production>} (and \texttt{report.md}) lists, with a severity of error, warning or info:
+missing clips; clips with takes but none chosen; clips failing validation (a flag is an error, a warning on a chosen
+take is a warning); clips the spec refers to but the inventory lacks; clips in the inventory the spec never uses;
+forbidden clips in use; takes whose engine differs from the production's; duplicate take numbers; master files that
+are missing or whose decoded samples no longer match the hash stored at import (the deep check, on by default);
+takes that cannot be called bit-exact; and ALTERED derived files. \texttt{verify} exits with 1 when there is an error;
+\texttt{export} always writes and leaves the judgement to the report.
+\end{document}

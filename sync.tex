@@ -1,0 +1,36 @@
+\documentclass[11pt]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\title{Clipforge Multi-Interface Sync}
+\author{schema\_version 1}
+\date{}
+\begin{document}
+\maketitle
+\section{Problem}
+Each USB interface runs on its own crystal. Typical drift is 20--50 ppm:
+0.2--0.5\,ms over a 10\,s take (10--25 samples at 48\,kHz), 70--180\,ms over one hour.
+USB timestamps give about 1\,ms accuracy, which is not sample accurate.
+
+\section{Method}
+\begin{enumerate}
+\item Each interface is recorded raw to its own FLAC, with start and end on the shared monotonic clock and a measured drift value.
+\item The offset is refined by cross-correlating content the microphones share. An optional clap or chirp at session start and end gives drift in ppm. Masters are never touched.
+\item \texttt{derived/} aligned copies use an integer-sample shift: lossless.
+\item For long sessions, optional soxr drift correction is written to \texttt{derived/} and marked ALTERED in the manifest.
+\item Hardware clock sync (word clock, ADAT) is a future engine capability, not required.
+\end{enumerate}
+\section{As built}
+\begin{description}
+\item[Reference] the device with the earliest start stamp. Every other device's \texttt{offset\_samples} is, in that device's own samples, how much later it started; it is the pad of its aligned copy. If correlation shows another device actually started first, the pads are shifted so that device gets pad 0.
+\item[Windows] a take shorter than 8\,s uses one window (the loudest 3\,s of the overlap) and reports no drift, since drift over a short clip is a fraction of a sample. Longer takes use two windows, the loudest stretch in the first 40\,\% and in the last 40\,\%, and the drift is the slope between them. Claps or chirps are not a special case: they are loud, shared content that the loudest-window choice finds.
+\item[Correlation] normalized cross-correlation by FFT on the mono mixdown of each device, pre-whitened (first difference), searched within $\pm200$\,ms of the stamp estimate, with parabolic sub-sample interpolation. A window whose coefficient is below 0.2 is not trusted; with no trusted window the stamps are used and the method is recorded as \texttt{stamps} (about 1\,ms).
+\item[Different rates] devices whose rates are integer multiples are correlated at the lower rate; otherwise only stamps are used, and the note says so.
+\item[Self-check] the aligned copy is verified against its master before it is kept: the copy minus its pad must hash equal to the master's decoded samples. A master whose hash no longer matches is refused.
+\item[Automatic] a multi-interface take is aligned the moment it is stored (derived copies only).
+\end{description}
+Tested: a known offset recovered exactly with 1.7\,ms of stamp error; a 0.4-sample offset reported as a fraction; 40\,ppm of drift measured within 2\,ppm over 20\,s; after soxr correction the residual drift is below 1.5\,ppm.
+
+\section{Residual}
+\texttt{residual\_samples} is the worst misalignment left in the \emph{derived copy that was written}, over the measured windows. For a plain shifted copy of a long take with real clock drift it is large, and the \emph{multimic} profile flags it above one sample: that is the honest answer, and the cue to use drift correction. After drift correction it is the rounding of the integer shift (at most half a sample). Alignment is stored as offset, drift, method, confidence and residual per device.
+Microphones that hear nothing in common (isolated booths) need the marker method.
+\end{document}

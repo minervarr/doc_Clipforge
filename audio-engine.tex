@@ -1,0 +1,79 @@
+\documentclass[11pt]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{listings,booktabs}
+\lstset{basicstyle=\ttfamily\small,breaklines=true}
+\title{Clipforge Audio Engine Contract}
+\author{schema\_version 1}
+\date{}
+\begin{document}
+\maketitle
+An engine can be written from this document alone.
+
+\section{Interface}
+\begin{lstlisting}
+name() -> string
+capabilities() -> { sample_rates[], bit_depths[], channels{min,max},
+    formats[], monitoring, latency_class, hardware_hint, multi_device }
+probe() -> { available, devices[{id,label,channels,clock_id}], settings }
+start(clip_id, performer_id, settings) -> session_handle
+stop(handle)   -> { files[{device_id,path,channel_labels[]}], metadata }
+cancel(handle) -> ok
+health()       -> ok | degraded | unavailable, reason
+\end{lstlisting}
+
+\section{Settings}
+\texttt{settings}: \texttt{sample\_rate, bit\_depth, channels, devices[],
+gain\_db, monitoring, dither}. Clipforge checks these against the validation
+profile \emph{and} \texttt{capabilities()} before \texttt{start}. A mismatch is
+reported, not adjusted.
+
+\section{Results}
+\texttt{stop} returns one file per device, never mixed or resampled, with:
+\texttt{start\_ns, end\_ns} (shared monotonic clock), \texttt{drift\_ppm},
+\texttt{lost\_bytes}, \texttt{bad\_packets}, \texttt{engine\_id},
+\texttt{engine\_version}. Absent loss counters mean ``unknown'', and Clipforge
+will not call the take bit-exact.
+
+\section{Errors}
+\texttt{unavailable, device\_busy, unsupported\_settings, io\_error, cancelled}.
+When an engine is unavailable at record time Clipforge says so and offers the
+configured fallback; it never switches silently.
+
+\section{External process form}
+An external engine may be an executable speaking JSON lines on stdin/stdout:
+one request object per line (\texttt{\{"v":1,"op":"start",...\}}), one reply per line. The
+first reply to \texttt{hello} carries \texttt{schema\_version}; a newer major
+version is refused.
+
+\section{Wire protocol, version 1}
+Every request is one line of JSON with \texttt{v} (1), \texttt{id} (a counter) and \texttt{op}. Every reply is
+one line with the same \texttt{id} and \texttt{ok}. A failure is
+\texttt{\{"ok":false,"error":\{"code":"device\_busy","message":"..."\}\}} with a code from the list above.
+\begin{description}
+\item[hello] request \texttt{\{"schema\_version":1\}}; reply \texttt{schema\_version}, \texttt{name}, \texttt{engine\_version}. A reply newer than the host supports makes the engine \emph{unavailable} with that reason.
+\item[capabilities] reply \texttt{capabilities}: \texttt{sample\_rates, bit\_depths, channels\{min,max\}, formats, monitoring, multi\_device, loss\_reporting, latency\_class, hardware\_hint}.
+\item[probe] reply \texttt{available}, \texttt{devices[\{id,label,channels,clock\_id\}]}, \texttt{settings}.
+\item[health] reply \texttt{state} (\texttt{ok}, \texttt{degraded}, \texttt{unavailable}) and \texttt{reason}.
+\item[start] request \texttt{clip\_id, performer\_id, out\_dir, settings}; reply \texttt{handle}. The engine writes into \texttt{out\_dir} and never overwrites an existing file.
+\item[stop] request \texttt{handle}; reply \texttt{files[\{device\_id, path, sample\_rate, bit\_depth, channels, channel\_labels, start\_ns, end\_ns, drift\_ppm, lost\_bytes, bad\_packets\}]}, \texttt{engine\_version}, \texttt{metadata}.
+\item[cancel] request \texttt{handle}; the engine discards what it wrote.
+\end{description}
+An external engine is registered in \texttt{<library>/engines.json}:
+\texttt{\{"schema\_version":1,"engines":[\{"id":"mine","command":["/path/to/engine"]\}]\}}. The id \texttt{builtin} is reserved.
+\texttt{clipforge-stub-engine} is a complete synthetic engine that follows this contract; its files are noise, and its
+metadata says \texttt{"synthetic": true}.
+
+\section{What the host guarantees}
+\begin{itemize}
+\item Settings are checked against the engine's capabilities \emph{and} the production's profile before \texttt{start}; a mismatch is reported, never adjusted. Dither is refused: masters are recorded without it.
+\item A \texttt{lost\_bytes} or \texttt{bad\_packets} that is absent is stored as \emph{unknown}. An unknown take is never called bit-exact; the validation reports \texttt{loss.unknown}.
+\item The built-in engine starts a multi-interface take only if every requested interface started. A partial start is abandoned and reported, because a take missing two of four microphones is worse than no take.
+\item If the production's engine is unavailable, the host reports why and names the configured fallback. It records with the fallback only after the user accepts it, and the take stores the engine that was actually used.
+\end{itemize}
+
+\section{Provenance}
+\texttt{engine\_id} is stored on every take and in the manifest, so takes from
+different engines can be told apart and the verification report can flag
+takes whose engine differs from the production default.
+\end{document}

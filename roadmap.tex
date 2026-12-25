@@ -1,0 +1,46 @@
+\documentclass[11pt]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{booktabs,longtable}
+\title{Clipforge Roadmap}
+\date{}
+\begin{document}
+\maketitle
+\textbf{Goal:} highest possible recording fidelity; masters (FLAC) never altered; every alteration labeled.
+\textbf{Stack:} native C++17, Vulkan UI like Matrix\_Player, audio\_recorder as a library submodule.
+\section*{Status}
+\begin{longtable}{@{}clp{9.5cm}@{}}
+\toprule
+Step & State & Notes \\ \midrule
+0 & done & Design docs written; the user moved on to implementation. Clock has no locale and no pronunciation hints. \\
+1 & partly done & \texttt{recorder\_core} static library builds without the GUI (\texttt{RECORDER\_BUILD\_APP=OFF}); headless \texttt{multi\_capture} tool added. \textbf{Blocked on hardware:} the udev rule is not installed, so libusb gets ``access denied'' on the UMC204; no real capture has run, and no claim about bit-exactness is made. \\
+2 & done & SQLite store (schema v1, migrations by \texttt{user\_version}), naming patterns, spec resolver, validation profiles with unknown keys rejected, native analysis. Peak, true peak and integrated LUFS agree with ffmpeg \texttt{ebur128}/\texttt{astats} within 0.1 LU / 0.3 dB / 0.05 dB on four synthetic signals. \\
+3 & done & Template zip/folder import and export, deterministic archives, sha256 check, \texttt{requires} stops the import, \texttt{clock-es24} and \texttt{singer-demo} are plain data, \texttt{clipforge template import|pack|export}. Export then import reproduces the production. \\
+4 & done & AudioEngine interface, process engine over JSON lines, built-in engine over \texttt{recorder\_core} (compiles; untested on hardware), registry that never falls back silently, Recorder (prepare, begin, end, auto-align), ingest with analysis and validation, \texttt{clipforge record}. The GUI now has the next-clip record screen (Space starts and stops), live per-device meters with loss counters, and a fallback dialog that never switches engine silently. \\
+5 & done & FFT cross-correlation with sub-sample interpolation, drift between two windows, stamps as fallback, lossless shifted copies checked against the master, soxr drift correction recorded as ALTERED, residual defined as what the written copy leaves. Tested with known offsets and 40\,ppm drift. \\
+6 & done & inotify watcher (FLAC and WAV, pattern matching, files left in place and reported once), per-performer and per-category progress. The GUI has the inventory board (missing, recorded, approved, flagged), take detail with choose, approve, reject and alignment, and progress views. \\
+7 & done & Deterministic manifest JSON and CSV, verification report with its full set of checks (missing clips, unchosen takes, failing validation, spec/inventory mismatch, engine differences, duplicate take numbers, missing or changed masters, non-bit-exact takes, altered derivatives, forbidden clips), deep hash check of masters, \texttt{clipforge export|verify}. \\
+8 & done & Guidance panel, stub external engine (\texttt{clipforge-stub-engine}), Arch packaging (\texttt{packaging/arch}): \texttt{makepkg} builds \texttt{clipforge-0.1.0-1} with the GUI, CLI, stub engine, shaders, font, profiles and templates under \texttt{/opt/clipforge}. \\
+9 & done & Vulkan GUI on \texttt{app\_shell} and \texttt{vk\_canvas} (\texttt{clipforge-gui}): headless \texttt{AppModel} with its own test, a thin view over it, import with prompts for performer names, engine and profile. all screens (import, record, inventory, progress, report, guidance, settings) and the fallback dialog were screenshotted on Wayland; pointer and keyboard paths are tested only through the model, not by synthetic input. \\
+10 & done & Framework migration of 2026-12-19: the GUI now uses \texttt{app\_shell/} of \texttt{vk\_canvas} and \texttt{vulkan\_font\_engine}, both reached through \texttt{../audio\_recorder/framework}; Sharp \texttt{RasterFont} text through \texttt{TextCanvas}; frames drawn on demand (\texttt{FrameScheduler}), idle costs no processor time. \texttt{core\_test} had a hard-coded scratch path that only existed on another machine and now uses the system temporary directory; 8 of 8 tests pass. The package dependency \texttt{soxr} is named \texttt{libsoxr} on Arch and was corrected. \\
+\bottomrule
+\end{longtable}
+\section*{Still open}
+\begin{itemize}
+\item Step 1 hardware verification: a real capture with loss counters at zero needs the udev rule installed (\texttt{70-audio-recorder-usb.rules}) and, for the multi-interface claim, a second USB interface. Until then the built-in engine is untested on hardware.
+\item The GUI was checked by screenshots on Wayland and by \texttt{model\_test}; clicks and keys were not injected (no input tool on this machine).
+\end{itemize}
+\section*{Steps}
+\begin{enumerate}
+\setcounter{enumi}{-1}
+\item Design docs (these files); user approval.
+\item audio\_recorder as library: start/stop API, session control, hardware verification (udev, real capture).
+\item Core and store: SQLite model, naming, spec resolver, profiles, native analysis tested against ffmpeg.
+\item Templates: zip import/export, clock-es24, singer-demo, CLI.
+\item Recording flow: AudioEngine, builtin engine, next-clip screen, capability checks, explicit fallback, shortcut.
+\item Multi-interface alignment: stamps, cross-correlation, markers, derived aligned copies, multimic profile.
+\item Inventory board, takes, folder watcher, progress views.
+\item Manifest (JSON/CSV) and verification report with engine provenance.
+\item Guidance panel, stub external engine, Arch packaging.
+\end{enumerate}
+\end{document}

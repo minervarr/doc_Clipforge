@@ -1,0 +1,93 @@
+\documentclass[11pt]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{booktabs,longtable,listings}
+\lstset{basicstyle=\ttfamily\small,breaklines=true}
+\title{Clipforge: Data Model, Storage and Spec Schema}
+\author{schema\_version 1}
+\date{}
+\begin{document}
+\maketitle
+
+\section{Principles}
+SQLite is the source of truth for metadata. FLAC masters in \texttt{raw/} are
+never modified. Every trim, fade, alignment or normalization writes to
+\texttt{derived/} and records an \texttt{operation} row. An operation is
+\emph{lossless} (integer-sample shift, trim, no gain) or \emph{ALTERED}
+(resampling, gain, dither); the manifest says which. A take is called
+bit-exact only if \texttt{lost\_bytes = 0} and \texttt{bad\_packets = 0}.
+
+\section{Entities}
+\begin{longtable}{@{}lp{10cm}@{}}
+\toprule
+Entity & Fields \\ \midrule
+Production & id, name, language, locale, description, spec\_path, naming\_pattern,
+ validation\_profile, engine\_id, fallback\_engine\_id, manifest\_path, status, credits \\
+Performer & id, production\_id, display\_name, role (speaker, singer, narrator,
+ voice actor, instrumentalist, other), voice\_type, accent, languages, default\_gain,
+ mic\_notes, notes \\
+ClipDef & id, production\_id, performer\_id or \texttt{SHARED}, category
+ (connector, word, phrase, sentence, note, other), prompt, phonetic\_hint,
+ min\_dur\_ms, max\_dur\_ms, alias\_of (optional, same production), credits, notes \\
+Take & id, clip\_id, take\_no, status (pending, recorded, approved, rejected),
+ engine\_id, session\_id, chosen, notes, created\_at \\
+TakeFile & take\_id, device\_id, path, sha256\_pcm, sample\_rate, bit\_depth,
+ channels, duration\_ms, peak\_dbfs, true\_peak\_dbfs, lufs\_i, noise\_floor\_dbfs,
+ lead\_silence\_ms, trail\_silence\_ms, lost\_bytes, bad\_packets \\
+Alignment & take\_id, reference\_device, device\_id, offset\_samples, drift\_ppm,
+ method (stamps, xcorr, marker), residual\_samples \\
+Operation & id, take\_id, kind, lossless (bool), params\_json, output\_path \\
+Session & id, production\_id, engine\_id, started\_at, settings\_json,
+ gain\_db, noise\_floor\_dbfs (used for drift warnings) \\
+Credits & owner (production or clip), author, composer, lyricist, translator,
+ source\_work, license \\
+\bottomrule
+\end{longtable}
+
+A take has one \texttt{TakeFile} per interface, so four microphones on two
+interfaces give two FLAC files, each multichannel with channel labels.
+
+\section{ClipDef scope}
+A ClipDef belongs to exactly one production. Reuse inside a production uses
+\texttt{alias\_of} (the clock's \emph{cero}, \emph{quince}, \emph{cinco}).
+Reuse across productions is done by templates, never by shared rows, so every
+manifest is self-contained and deterministic.
+
+\section{Folder layout}
+\begin{lstlisting}
+<library_root>/
+  clipforge.db
+  productions/<production_id>/
+    production.json  spec.json  validation.json  guidance.md
+    performers/<performer_id>/
+      raw/      <prod>_<performer>_<category>_<id>__takeNN[_<device>].flac
+      derived/  <name>__takeNN.trim.flac  <name>__takeNN.aligned.flac
+      notes.md
+  templates/installed/  templates/exports/
+  exports/<production_id>/manifest.json manifest.csv report.md
+  watch/
+\end{lstlisting}
+The naming pattern is per production and uses tokens
+\texttt{\{prod\} \{performer\} \{category\} \{id\} \{take\} \{device\}}.
+A simple pattern such as \texttt{\{id\}\_\{take\}} stays valid.
+
+\section{spec.json}
+\begin{lstlisting}
+{ "schema_version": 1,
+  "kind": "template" | "list" | "sequence",
+  "required": ["son_las", "h_00", "..."],
+  "templates": [ { "id": "time",
+     "pattern": ["son_las", "{HORA}", "horas", "y", "{MINUTOS}"],
+     "slots": { "HORA": {"from": "hour_words"},
+                "MINUTOS": {"from": "minute_phrase"} } } ],
+  "tables": { "minute_phrase": { "00": ["cero","minutos"],
+       "15": ["quince","minutos"], "30": ["treinta","minutos"],
+       "45": ["cuarenta","y","cinco","minutos"] } },
+  "alternates": { "minute_phrase.45": ["cuarenta_y_cinco_minutos"] },
+  "forbidden": ["es_la","mediodia","en_punto"] }
+\end{lstlisting}
+\texttt{kind=list} has only \texttt{required} (audiobook, singer). A
+\texttt{sequence} orders required clips musically. Slots resolve to clip ids;
+\texttt{alternates} lets the clock use four whole phrases or split words
+without a model change. The resolver is generic: no field names the clock.
+\end{document}

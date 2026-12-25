@@ -1,0 +1,21 @@
+% SPDX-License-Identifier: AGPL-3.0-or-later
+\chapter{Building, Testing and Changes}
+\section{Building from Source}
+\begin{verbatim}
+cmake -S src_Clipforge -B build -DCMAKE_BUILD_TYPE=Release     # program only
+cmake --build build -j6
+cmake -S test_Clipforge -B tbuild -G Ninja                      # program and all tests
+cmake --build tbuild && ctest --test-dir tbuild
+\end{verbatim}
+The repository is split into \texttt{src\_Clipforge}, \texttt{doc\_Clipforge} and \texttt{test\_Clipforge}, siblings in one folder. The framework (\texttt{src\_VkCanvasLbLaw}, \texttt{src\_VulkanFontEngine}) comes as git submodules of \texttt{src\_Clipforge} (\texttt{git submodule update --init}).
+The checkout of \texttt{audio\_recorder} must be next to this one (or be named with \texttt{CLIPFORGE\_RECORDER\_DIR}) and have its submodules initialised. The shader compiler \texttt{slangc} is needed for the graphical program. The Arch package is built with \texttt{CLIPFORGE\_LOCAL\_SRC=<this checkout> makepkg -f} in \texttt{packaging/arch}.
+
+\section{Tests}
+\texttt{ctest} runs eight suites: \texttt{core\_test}, \texttt{ffmpeg\_crosscheck}, \texttt{template\_test}, \texttt{engine\_test}, \texttt{align\_test}, \texttt{watch\_test}, \texttt{manifest\_test} and \texttt{model\_test}. None needs a window or a USB device.
+
+\section{Changes of 2026-12-19}
+\begin{itemize}
+  \item \texttt{core\_test} failed at \texttt{testFlacRoundTrip}. The cause was the test, not the FLAC writer: it wrote to a hard-coded scratch directory of another machine, which did not exist, so the encoder could not create the file. The test now uses the system temporary directory with a name that includes the process number and removes the file afterwards. All eight suites pass.
+  \item The graphical program moved to the refactored framework: application shell from \texttt{vk\_canvas/app\_shell}, the font engine as its own submodule of \texttt{audio\_recorder}, explicit targets, Sharp \texttt{RasterFont} text through \texttt{TextCanvas}, the new shader lists, and \texttt{FrameScheduler} instead of a dirty flag.
+  \item The package dependency \texttt{soxr} was renamed \texttt{libsoxr}, the name Arch uses.
+\end{itemize}

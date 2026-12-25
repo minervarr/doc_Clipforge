@@ -1,0 +1,15 @@
+% SPDX-License-Identifier: AGPL-3.0-or-later
+\chapter{Overview and Installation}
+\section{What Clipforge Is}
+Clipforge is a program for recording, sorting and checking short audio clips, one clip at a time and several takes of each clip. A production is described by a template (a list of the clips that must exist, for example the words of a talking clock) and a validation profile (the rules a take must satisfy, such as sample rate, bit depth and level). Clipforge shows the next missing clip, records takes, analyses each take, marks it as recorded, approved or flagged, and at the end writes a manifest that lists every chosen master with its checksum. Recordings are stored as FLAC files \parencite{rfc9639}. A master is never changed; any copy that was altered (for example shifted to align two microphones) is labelled ALTERED.
+
+A take is called bit-exact only when the recording engine reports zero lost bytes and zero bad packets for it.
+
+\section{Installing from the Package}
+The Arch package \texttt{clipforge} holds the graphical program, the command-line program, a test engine, the profiles, the templates, the fonts and the shaders. The person who installs it compiles nothing.
+\begin{enumerate}
+  \item Install the package: \texttt{pacman -U clipforge-0.1.0-1-x86\_64.pkg.tar.zst}.
+  \item Open \emph{Clipforge} from the application menu, or run \texttt{clipforge-gui}.
+  \item The library of productions is kept in the folder \texttt{Clipforge} of the home directory. Settings are kept in the hidden folder \texttt{.clipforge}.
+\end{enumerate}
+To record with a USB audio interface the udev rule of the package \texttt{audio-recorder} must be installed, and the interface plugged in again once.

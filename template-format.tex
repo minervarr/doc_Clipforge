@@ -1,0 +1,50 @@
+\documentclass[11pt]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{listings,booktabs}
+\lstset{basicstyle=\ttfamily\small,breaklines=true}
+\title{Clipforge Template Bundle}
+\author{schema\_version 1}
+\date{}
+\begin{document}
+\maketitle
+\section{Packaging}
+A template is a single zip, \texttt{clipforge-template-<id>.zip}. A folder with
+the same contents is accepted on import for authoring. Templates are data: no
+scripts, no code paths keyed on a template id.
+
+\begin{tabular}{@{}ll@{}}\toprule
+File & Content \\\midrule
+template.json & manifest: id, name, version, schema\_version, defaults, placeholders \\
+spec.json & see data-model, same schema\_version \\
+validation.json & profile (see validation-profile) \\
+clipdefs.csv or .json & one row per ClipDef \\
+guidance.md & per-production session rules \\
+icon.png, README.md & optional \\\bottomrule
+\end{tabular}
+
+\section{template.json}
+\begin{lstlisting}
+{ "schema_version": 1, "id": "clock-es24", "name": "Clock ES 24h",
+  "language": "es", "locale": null,
+  "defaults": { "validation_profile": "voice", "engine": "builtin",
+                "naming_pattern": "{prod}_{performer}_{category}_{id}__take{take}" },
+  "performer_placeholders": [ {"key":"lead","role":"speaker","required":true} ],
+  "requires": { "validation_profiles": ["voice"], "engines": ["builtin"] },
+  "sha256": { "spec.json": "...", "clipdefs.csv": "..." } }
+\end{lstlisting}
+
+\section{Import rules}
+\begin{itemize}
+\item Reject a newer major \texttt{schema\_version} with a clear message; accept older ones through a migration.
+\item A \texttt{requires} entry (profile or engine) that is not installed makes the import stop and ask. It never substitutes silently.
+\item The importer prompts for each performer placeholder, may override defaults, and verifies the listed hashes.
+\item After import the user lands on ``next clip to record'' with the performer and engine already chosen.
+\end{itemize}
+\section{Export}
+Any production exports to a template. Performer identities become placeholders, recorded takes are not included unless asked.
+\section{Built-in templates}
+\texttt{clock-es24} and \texttt{singer-demo} ship as ordinary bundles in
+\texttt{templates/}; the app treats them like any imported template.
+The clock ships with \texttt{locale: null} and no pronunciation hints (the \texttt{phonetic\_hint} column stays optional); its guidance is plain script-like session rules. A \texttt{spec.json} may list \texttt{optional} clips (the clock's whole minute phrases): they are recorded if wanted and never counted as missing.
+\end{document}

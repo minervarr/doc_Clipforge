@@ -1,0 +1,16 @@
+% SPDX-License-Identifier: AGPL-3.0-or-later
+\chapter{Architecture}
+\section{Layers}
+\begin{itemize}
+  \item \texttt{core/} is pure logic: naming patterns, template and spec resolver, validation profiles, analysis (peak, true peak, loudness), alignment, manifest. It has no user interface and needs no capture hardware.
+  \item \texttt{store/} is the SQLite library.
+  \item \texttt{engine/} defines the \texttt{AudioEngine} interface. The built-in engine records through \texttt{recorder\_core} of the sibling project \texttt{../audio\_recorder}; other engines speak JSON lines through a process.
+  \item \texttt{watch/} is the drop-folder watcher; \texttt{tools/} holds the command-line program and the stub engine.
+  \item \texttt{gui/app\_model} is the whole behaviour of the application, tested without a window; \texttt{gui/clipforge\_view} only draws it.
+\end{itemize}
+
+\section{The Framework}
+The graphical program builds on the framework that \texttt{../audio\_recorder} carries as submodules: \texttt{framework/vk\_canvas}, which also contains the application shell in \texttt{app\_shell/}, and \texttt{framework/vulkan\_font\_engine}. CMake sets \texttt{FONT\_ENGINE\_DIR} to the font engine and links \texttt{vk\_canvas\_engine}, \texttt{vk\_canvas\_text} and the Wayland back end. Text is drawn with the Sharp path: a \texttt{RasterFont} loaded from \texttt{assets/fonts/cmu.ttf}, wrapped in \texttt{VfeAssets}, used through \texttt{TextCanvas::of(canvas)}. One size is baked at start; other sizes are baked by \texttt{draw()} and shown one frame later.
+
+\section{Frames on Demand}
+The program draws only after input, a window event, an event from the engine thread, or the 100 ms timer that runs only while a take is being recorded or saved. A text bake schedules exactly one more frame. When nothing happens the event loop blocks without a timeout; a measurement on 2026-12-19 showed zero processor ticks in three seconds of idle running.

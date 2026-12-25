@@ -1,0 +1,40 @@
+\documentclass[11pt]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{listings,booktabs}
+\lstset{basicstyle=\ttfamily\small,breaklines=true}
+\title{Clipforge Validation Profiles}
+\author{schema\_version 1}
+\date{}
+\begin{document}
+\maketitle
+Profiles are JSON data, per production, shippable in templates. Each rule
+yields \texttt{ok}, \texttt{warn} or \texttt{flag}. Rules are checked against
+engine capabilities \emph{before} recording starts.
+
+\begin{lstlisting}
+{ "schema_version": 1, "id": "voice",
+  "format": { "bit_depth": [24], "channels": {"min":1,"max":1},
+              "sample_rate": {"accept":[48000,96000], "prefer":48000} },
+  "levels": { "true_peak_warn_db": -3, "true_peak_flag_db": -1,
+              "too_quiet_peak_db": -20 },
+  "loudness": null,
+  "noise": { "rule": "relative_to_production", "margin_db": 6 },
+  "silence": { "lead_warn_ms": 400, "trail_warn_ms": 600, "offer_trim": true },
+  "duration": "from_clipdef",
+  "loss": { "max_lost_bytes": 0, "max_bad_packets": 0 },
+  "alignment": null }
+\end{lstlisting}
+
+\section{Shipped profiles}
+\begin{description}
+\item[voice] 24-bit mono, 48 kHz (96 kHz accepted), peak rules as above.
+\item[music] 24-bit, stereo allowed, 96 kHz accepted or required,
+  \texttt{"loudness": \{"lufs\_i": -16, "tolerance": 1\}}, different headroom.
+\item[multimic] (proposed third profile) N channels with per-channel level and
+  noise checks, \texttt{"alignment": \{"max\_residual\_samples": 1,
+  "max\_drift\_ppm\_warn": 50\}}, zero capture loss required. Without it,
+  a four-microphone take has no meaningful pass or fail.
+\end{description}
+Unknown rule keys make loading fail; they are never ignored.
+\end{document}
