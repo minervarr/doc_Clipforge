@@ -2,9 +2,9 @@
 \chapter{Building, Testing and Changes}
 \section{Building from Source}
 \begin{verbatim}
-cmake -S src_Clipforge -B build -DCMAKE_BUILD_TYPE=Release     # program only
+cmake -S src-clipforge -B build -DCMAKE_BUILD_TYPE=Release     # program only
 cmake --build build -j6
-cmake -S test_Clipforge -B tbuild -G Ninja                      # program and all tests
+cmake -S test-clipforge -B tbuild -G Ninja                      # program and all tests
 cmake --build tbuild && ctest --test-dir tbuild
 \end{verbatim}
 The repository is split into \texttt{src\_Clipforge}, \texttt{doc\_Clipforge} and \texttt{test\_Clipforge}, siblings in one folder. The framework (\texttt{src\_VkCanvasLbLaw}, \texttt{src\_VulkanFontEngine}) comes as git submodules of \texttt{src\_Clipforge} (\texttt{git submodule update --init}).
