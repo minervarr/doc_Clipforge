@@ -1,0 +1,115 @@
+% Options for packages loaded elsewhere
+\PassOptionsToPackage{unicode}{hyperref}
+\PassOptionsToPackage{hyphens}{url}
+\documentclass[
+]{article}
+\usepackage{xcolor}
+\usepackage{amsmath,amssymb}
+\setcounter{secnumdepth}{-\maxdimen} % remove section numbering
+\usepackage{iftex}
+\ifPDFTeX
+  \usepackage[T1]{fontenc}
+  \usepackage[utf8]{inputenc}
+  \usepackage{textcomp} % provide euro and other symbols
+\else % if luatex or xetex
+  \usepackage{unicode-math} % this also loads fontspec
+  \defaultfontfeatures{Scale=MatchLowercase}
+  \defaultfontfeatures[\rmfamily]{Ligatures=TeX,Scale=1}
+\fi
+\usepackage{lmodern}
+\ifPDFTeX\else
+  % xetex/luatex font selection
+\fi
+% Use upquote if available, for straight quotes in verbatim environments
+\IfFileExists{upquote.sty}{\usepackage{upquote}}{}
+\IfFileExists{microtype.sty}{% use microtype if available
+  \usepackage[]{microtype}
+  \UseMicrotypeSet[protrusion]{basicmath} % disable protrusion for tt fonts
+}{}
+\makeatletter
+\@ifundefined{KOMAClassName}{% if non-KOMA class
+  \IfFileExists{parskip.sty}{%
+    \usepackage{parskip}
+  }{% else
+    \setlength{\parindent}{0pt}
+    \setlength{\parskip}{6pt plus 2pt minus 1pt}}
+}{% if KOMA class
+  \KOMAoptions{parskip=half}}
+\makeatother
+\usepackage{longtable,booktabs,array}
+\usepackage{caption}
+\captionsetup[table]{skip=6pt}
+\newcounter{none} % for unnumbered tables
+\usepackage{calc} % for calculating minipage widths
+% Correct order of tables after \paragraph or \subparagraph
+\usepackage{etoolbox}
+\makeatletter
+\patchcmd\longtable{\par}{\if@noskipsec\mbox{}\fi\par}{}{}
+\makeatother
+% Allow footnotes in longtable head/foot
+\IfFileExists{footnotehyper.sty}{\usepackage{footnotehyper}}{\usepackage{footnote}}
+\makesavenoteenv{longtable}
+\setlength{\emergencystretch}{3em} % prevent overfull lines
+\providecommand{\tightlist}{%
+  \setlength{\itemsep}{0pt}\setlength{\parskip}{0pt}}
+\usepackage{bookmark}
+\IfFileExists{xurl.sty}{\usepackage{xurl}}{} % add URL line breaks if available
+\urlstyle{same}
+% fallback for those not using the hyperref driver hyperxmp:
+\makeatletter
+\@ifundefined{xmpquote}{\newcommand{\xmpquote}[1]{#1}}{}
+\makeatother
+\hypersetup{
+  hidelinks,
+  pdfcreator={LaTeX via pandoc}}
+
+\author{}
+\date{}
+
+\begin{document}
+
+\section{SPLIT LAYOUT (2026-12-25)}\label{split-layout-2026-12-25}
+
+This project was split into three independent repositories, siblings in one folder:
+\texttt{src\_Clipforge} (code, CMake, packaging, profiles/, templates/), \texttt{doc\_Clipforge} (this repo) and \texttt{test\_Clipforge} (tests + root CMakeLists).
+
+{\def\LTcaptype{none} % do not increment counter
+\begin{longtable}[]{@{}ll@{}}
+\toprule\noalign{}
+Old path (monolith \texttt{clipforge/}) & New location \\
+\midrule\noalign{}
+\endhead
+\bottomrule\noalign{}
+\endlastfoot
+core/ store/ engine/ watch/ gui/ & src\_Clipforge/ (same names; \texttt{core/} is a module, not a wrapper) \\
+tools/ (CLI, stub engine, cf\_analyze) & test\_Clipforge/tools/ (moved 2026-12-26) \\
+templates/ profiles/ & src\_Clipforge/ (same names) \\
+packaging/ (PKGBUILD, .desktop) & test\_Clipforge/packaging/ \\
+CMakeLists.txt & src\_Clipforge/CMakeLists.txt (no tests); test\_Clipforge/CMakeLists.txt builds all and registers the 8 tests \\
+tests/ & test\_Clipforge/tests/ \\
+docs/*.tex, docs/manual/ & doc\_Clipforge/ (*.tex and manual/ at the root) \\
+README.md, CLAUDE.md & doc\_Clipforge/ \\
+../Vk\_Canvas\_Lb\_LAW, ../vulkan\_font\_engine & git submodules of src\_Clipforge (re-registered 2026-12-26 under these names): third\_party/src\_VkCanvasLbLaw, third\_party/src\_VulkanFontEngine (audio\_recorder: sibling ../src\_AudioRecorder, variable CLIPFORGE\_RECORDER\_DIR, not a submodule) \\
+\end{longtable}
+}
+
+Build and test: \texttt{cmake\ -S\ test\_Clipforge\ -B\ build\ -G\ Ninja\ \&\&\ cmake\ -\/-build\ build\ \&\&\ ctest\ -\/-test-dir\ build}
+(add \texttt{-DCLIPFORGE\_RECORDER\_DIR=/path/to/src\_AudioRecorder} for the built-in engine and the GUI). The text below is the historical original; its paths refer to the monolith.
+
+\section{Clipforge}\label{clipforge}
+
+Local, offline Linux app (C++17, Vulkan UI) that organizes, records, catalogues and curates multi-take audio clips and exports a deterministic manifest. Generic: the Spanish clock and the singer demo are templates (data), never special cases.
+
+\begin{itemize}
+\tightlist
+\item
+  Use \texttt{git\_wrapper}, never plain \texttt{git}. Docs are \texttt{.tex} (\texttt{docs/}), no rendering needed. Read \texttt{docs/roadmap.tex} first and update it as work lands.
+\item
+  Fidelity rule: masters are never altered; every alteration is labeled ALTERED; bit-exact only if LOST\_BYTES == 0 and BAD\_PACKETS == 0.
+\item
+  Layout: \texttt{core/} pure logic, \texttt{store/} SQLite, \texttt{engine/} AudioEngine (builtin over \texttt{../audio\_recorder}, process engines over JSON lines), \texttt{watch/}, \texttt{gui/} (\texttt{app\_model} is headless and tested; \texttt{clipforge\_view} only draws), \texttt{tools/} CLI and stub engine, \texttt{templates/}, \texttt{profiles/}.
+\item
+  Build: cmake; GUI needs \texttt{../audio\_recorder} (built-in engine; its framework/vk\_canvas incl. app\_shell/, and framework/vulkan\_font\_engine) and \texttt{slangc}; text is Sharp RasterFont, frames on demand. Tests: \texttt{ctest} (8 suites). GUI screens can be opened with \texttt{CLIPFORGE\_SCREEN=\textless{}Name\textgreater{}}; \texttt{CLIPFORGE\_ROOT}/\texttt{CLIPFORGE\_DATA} set the library and shipped data.
+\end{itemize}
+
+\end{document}
